@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+jobs:
+  lint-and-syntax:
+    name: Syntax Check & Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check syntax — omm.py
+        run: python -m py_compile omm.py && echo "Syntax OK: omm.py"
+
+      - name: Verify CLI entry point loads
+        run: python -c "from omm import cli; print('CLI import OK')"
+
+      - name: Verify all subcommands are registered
+        run: |
+          python - <<'EOF'
+          from omm import cli
+          registered = [cmd for cmd in cli.commands]
+          expected = ["list", "pull", "remove", "benchmark", "compare", "recommend", "serve-check"]
+          missing = [c for c in expected if c not in registered]
+          if missing:
+              print(f"MISSING subcommands: {missing}")
+              raise SystemExit(1)
+          print(f"All subcommands registered: {registered}")
+          EOF
+
+      - name: Check benchmarks directory exists
+        run: test -d benchmarks && echo "benchmarks/ OK"
+
+      - name: Run Click help to confirm CLI works
+        run: python omm.py --help
